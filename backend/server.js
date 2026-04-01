@@ -2,7 +2,8 @@ const express = require("express");
 const app = express();
 
 app.get("/health", (req, res) => {
-  res.json({ status: "ok", timestamp: new Date() });
+  // feature/update-health : ajout du champ uptime et environment
+  res.json({ status: "ok", uptime: process.uptime(), env: process.env.NODE_ENV });
 });
 
 app.get("/api/activities", (req, res) => {
