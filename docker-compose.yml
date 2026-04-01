@@ -1,4 +1,3 @@
-version: "3.9"
 
 # Réseau bridge personnalisé
 # Intérêt : les conteneurs sont isolés du réseau par défaut de Docker.
