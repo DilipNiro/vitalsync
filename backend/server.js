@@ -2,8 +2,14 @@ const express = require("express");
 const app = express();
 
 app.get("/health", (req, res) => {
-  // feature/add-endpoint : ajout du champ version dans la réponse health
-  res.json({ status: "ok", timestamp: new Date(), version: "1.0.0" });
+  // Résolution du conflit : on conserve timestamp + version (add-endpoint) et uptime + env (update-health)
+  res.json({
+    status: "ok",
+    timestamp: new Date(),
+    version: "1.0.0",
+    uptime: process.uptime(),
+    env: process.env.NODE_ENV,
+  });
 });
 
 app.get("/api/activities", (req, res) => {
