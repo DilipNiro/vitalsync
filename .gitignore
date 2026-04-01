@@ -1,0 +1,29 @@
+# Dépendances Node.js — reconstruites via npm install, volumineuses (~centaines de Mo)
+node_modules/
+
+# Fichiers d'environnement — contiennent des secrets (mots de passe, tokens)
+# Ne JAMAIS versionner, utiliser .env.example à la place
+.env
+.env.local
+.env.production
+
+# Logs applicatifs — générés à l'exécution, pas utiles dans le dépôt
+*.log
+npm-debug.log*
+logs/
+
+# Répertoires de build — artefacts générés, reconstruits à la demande
+dist/
+build/
+
+# Fichiers système macOS — métadonnées inutiles pour le projet
+.DS_Store
+
+# Fichiers système Windows
+Thumbs.db
+
+# Couverture de tests Jest — générée par `npm test --coverage`
+coverage/
+
+# Fichiers Docker temporaires
+*.pid
