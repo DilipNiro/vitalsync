@@ -19,7 +19,8 @@ spec:
     spec:
       containers:
         - name: backend
-          image: YOUR_DOCKER_USERNAME/vitalsync-api:latest
+          image: vitalsync-api:latest
+          imagePullPolicy: Never
           ports:
             - containerPort: 3000
           # Variables d'environnement injectées depuis un Secret Kubernetes

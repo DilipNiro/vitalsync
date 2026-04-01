@@ -37,7 +37,7 @@ jobs:
 
       - name: Lint ESLint
         working-directory: backend
-        run: npx eslint . --ext .js --max-warnings 0
+        run: ./node_modules/.bin/eslint . --max-warnings 0
 
       - name: Exécution des tests Jest
         working-directory: backend
