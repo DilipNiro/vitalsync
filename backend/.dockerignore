@@ -1,0 +1,21 @@
+# Dépendances Node.js — reconstruites dans le conteneur via npm ci
+node_modules/
+
+# Fichiers de tests — non nécessaires en production
+test/
+
+# Fichiers d'environnement — ne jamais inclure les secrets dans l'image
+.env
+.env.*
+
+# Logs — inutiles dans l'image
+*.log
+npm-debug.log*
+
+# Fichiers Git — non nécessaires dans l'image
+.git/
+.gitignore
+
+# Fichiers Docker — évite les inclusions circulaires
+Dockerfile
+.dockerignore

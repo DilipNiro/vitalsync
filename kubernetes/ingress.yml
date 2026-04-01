@@ -1,0 +1,32 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: vitalsync-ingress
+  annotations:
+    # Utilise nginx-ingress-controller pour gérer le routage HTTP
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  # Choix Ingress vs NodePort/LoadBalancer :
+  # - NodePort expose un port sur chaque nœud → peu pratique en prod, pas de TLS natif.
+  # - LoadBalancer crée un LB cloud par service → coûteux si on a plusieurs services.
+  # - Ingress est un point d'entrée unique qui route le trafic HTTP/HTTPS vers les bons
+  #   services selon l'URL → plus flexible, moins coûteux, supporte TLS centralisé.
+  ingressClassName: nginx
+  rules:
+    - host: vitalsync.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: vitalsync-frontend-svc
+                port:
+                  number: 80
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: vitalsync-backend-svc
+                port:
+                  number: 3000

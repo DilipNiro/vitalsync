@@ -1,0 +1,140 @@
+name: CI/CD VitalSync
+
+# Déclencheurs :
+# - push sur develop : exécute lint, tests et build à chaque intégration
+# - pull_request vers main : vérifie la qualité avant toute fusion dans la branche stable
+on:
+  push:
+    branches:
+      - develop
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  # ═══════════════════════════════════════════════════════════════
+  # Étape 1 – Lint & Tests
+  # Objectif : vérifier la qualité du code et l'absence de régressions
+  # ═══════════════════════════════════════════════════════════════
+  lint-and-test:
+    name: Lint & Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout du code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Installation des dépendances
+        working-directory: backend
+        run: npm ci
+
+      - name: Lint ESLint
+        working-directory: backend
+        run: npx eslint . --ext .js --max-warnings 0
+
+      - name: Exécution des tests Jest
+        working-directory: backend
+        run: npm test
+
+  # ═══════════════════════════════════════════════════════════════
+  # Étape 2 – Build Docker
+  # Objectif : construire et publier les images dans le registry
+  # Le tag par SHA de commit est préférable à "latest" car il est
+  # immuable et traçable : on sait exactement quel commit correspond
+  # à quelle image. "latest" est écrasé à chaque build et ne permet
+  # pas de rollback fiable.
+  # ═══════════════════════════════════════════════════════════════
+  build-docker:
+    name: Build & Push Docker
+    runs-on: ubuntu-latest
+    needs: lint-and-test  # Ne démarre que si les tests passent
+
+    steps:
+      - name: Checkout du code
+        uses: actions/checkout@v4
+
+      - name: Login Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_TOKEN }}
+
+      - name: Build & Push image back-end
+        uses: docker/build-push-action@v5
+        with:
+          context: ./backend
+          push: true
+          tags: |
+            ${{ secrets.DOCKER_USERNAME }}/vitalsync-api:${{ github.sha }}
+            ${{ secrets.DOCKER_USERNAME }}/vitalsync-api:latest
+
+      - name: Build & Push image front-end
+        uses: docker/build-push-action@v5
+        with:
+          context: ./frontend
+          push: true
+          tags: |
+            ${{ secrets.DOCKER_USERNAME }}/vitalsync-web:${{ github.sha }}
+            ${{ secrets.DOCKER_USERNAME }}/vitalsync-web:latest
+
+  # ═══════════════════════════════════════════════════════════════
+  # Étape 3 – Déploiement staging
+  # Objectif : déployer sur un environnement de test et vérifier
+  # que l'API répond correctement (health check).
+  # La pipeline échoue si le health check ne répond pas → empêche
+  # de merger du code cassé vers main.
+  # ═══════════════════════════════════════════════════════════════
+  deploy-staging:
+    name: Deploy Staging
+    runs-on: ubuntu-latest
+    needs: build-docker
+
+    steps:
+      - name: Checkout du code
+        uses: actions/checkout@v4
+
+      - name: Créer le fichier .env pour staging
+        run: |
+          echo "POSTGRES_USER=${{ secrets.POSTGRES_USER }}" >> .env
+          echo "POSTGRES_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}" >> .env
+          echo "POSTGRES_DB=${{ secrets.POSTGRES_DB }}" >> .env
+          echo "DATABASE_URL=${{ secrets.DATABASE_URL }}" >> .env
+          echo "NODE_ENV=staging" >> .env
+
+      - name: Démarrer les services via Docker Compose
+        run: docker compose up -d --build
+
+      - name: Attendre que le back-end soit prêt
+        run: |
+          echo "Attente du démarrage du back-end..."
+          for i in $(seq 1 15); do
+            if curl -sf http://localhost:3000/health; then
+              echo "Back-end opérationnel !"
+              exit 0
+            fi
+            echo "Tentative $i/15 — attente 3s..."
+            sleep 3
+          done
+          echo "Health check échoué après 45s"
+          docker compose logs backend
+          exit 1
+
+      - name: Vérification santé du back-end (health check)
+        run: |
+          STATUS=$(curl -sf http://localhost:3000/health | python3 -c "import sys,json; print(json.load(sys.stdin)['status'])")
+          if [ "$STATUS" != "ok" ]; then
+            echo "Health check KO : status=$STATUS"
+            exit 1
+          fi
+          echo "Health check OK : status=$STATUS"
+
+      - name: Arrêter les services staging
+        if: always()
+        run: docker compose down -v

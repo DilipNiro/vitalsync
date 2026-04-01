@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vitalsync-backend
+  labels:
+    app: vitalsync-backend
+spec:
+  # 2 réplicas : pourquoi pas 1 ? Un seul pod = Single Point of Failure (SPOF).
+  # Pourquoi pas 3 ? Pour un staging/demo, 2 offre la haute disponibilité sans
+  # surcoût. En production on passerait à ≥3 pour tolérer la perte d'un nœud.
+  replicas: 2
+  selector:
+    matchLabels:
+      app: vitalsync-backend
+  template:
+    metadata:
+      labels:
+        app: vitalsync-backend
+    spec:
+      containers:
+        - name: backend
+          image: YOUR_DOCKER_USERNAME/vitalsync-api:latest
+          ports:
+            - containerPort: 3000
+          # Variables d'environnement injectées depuis un Secret Kubernetes
+          # envFrom charge toutes les clés du Secret comme variables d'env
+          envFrom:
+            - secretRef:
+                name: vitalsync-db-secret
+          # Liveness probe : Kubernetes vérifie que l'app est vivante toutes les 15s.
+          # Si /health ne répond pas 3 fois de suite → le pod est redémarré automatiquement.
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            failureThreshold: 3
+          # Readiness probe : le pod ne reçoit du trafic que s'il est prêt
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 10
